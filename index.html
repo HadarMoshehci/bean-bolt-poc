@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bean &amp; Bolt — Order Intake</title>
+<style>
+  :root {
+    --bg: #f7f3ee;
+    --card: #ffffff;
+    --ink: #2b211b;
+    --muted: #7a6a5f;
+    --line: #e6ddd3;
+    --accent: #6f3f1e;
+    --accent-soft: #f1e6dc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+  }
+  header {
+    background: var(--accent);
+    color: #fff;
+    padding: 20px 24px;
+  }
+  header h1 { margin: 0; font-size: 1.4rem; }
+  header p { margin: 4px 0 0; opacity: .8; font-size: .9rem; }
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 24px;
+    display: grid;
+    gap: 24px;
+  }
+  section {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  h2 { margin: 0 0 14px; font-size: 1.1rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; }
+  td.sku { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+  td.price, th.price { text-align: right; }
+  tbody tr:hover { background: var(--accent-soft); }
+  label { display: block; font-weight: 600; margin: 0 0 6px; font-size: .9rem; }
+  input[type=text], textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font: inherit;
+    background: #fff;
+  }
+  input[type=text]:focus, textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  textarea { min-height: 160px; resize: vertical; }
+  .field { margin-bottom: 14px; }
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: 0;
+    border-radius: 8px;
+    padding: 10px 22px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { filter: brightness(1.1); }
+  .result {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    display: none;
+  }
+  .result.show { display: block; }
+  .samples { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .sample {
+    width: 100%;
+    text-align: left;
+    background: #fff;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-weight: normal;
+  }
+  .sample:hover { background: var(--accent-soft); filter: none; border-color: var(--accent); }
+  .sample .meta { font-size: .8rem; color: var(--muted); margin-bottom: 4px; }
+  .sample .meta strong { color: var(--ink); }
+  .hint { color: var(--muted); font-size: .85rem; margin: -6px 0 12px; }
+  .error { color: #a12a1a; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bean &amp; Bolt Roasters — Order Intake</h1>
+  <p>Proof of concept · turns an order message into a structured order for Dana to approve</p>
+</header>
+
+<main>
+  <section aria-labelledby="catalog-title">
+    <h2 id="catalog-title">Catalog</h2>
+    <table>
+      <thead>
+        <tr><th>SKU</th><th>Name</th><th>Roast</th><th>Bag size</th><th class="price">Price (ILS)</th></tr>
+      </thead>
+      <tbody id="catalog-body">
+        <tr><td colspan="5">Loading catalog…</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section aria-labelledby="order-title">
+    <h2 id="order-title">New order</h2>
+    <form id="order-form">
+      <div class="field">
+        <label for="customer">Customer name</label>
+        <input type="text" id="customer" name="customer" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="message">Order message</label>
+        <textarea id="message" name="message" placeholder="Paste the order message exactly as the customer wrote it"></textarea>
+      </div>
+      <button type="submit">Submit</button>
+      <div id="result" class="result" role="status" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <section aria-labelledby="samples-title">
+    <h2 id="samples-title">Sample messages</h2>
+    <p class="hint">Click a message to copy it into the order form.</p>
+    <ul class="samples" id="samples-list">
+      <li>Loading sample messages…</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+  // Tries each file name in turn (the course files may be saved as "עותק של …" copies).
+  async function loadJson(names) {
+    for (const name of names) {
+      try {
+        const res = await fetch(encodeURI(name));
+        if (res.ok) return await res.json();
+      } catch (e) { /* try next name */ }
+    }
+    throw new Error("Could not load " + names[0] +
+      ". Open this page through the local web server, not by double-clicking the file.");
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  async function showCatalog() {
+    const body = document.getElementById("catalog-body");
+    try {
+      const catalog = await loadJson(["catalog.json", "עותק של catalog.json"]);
+      body.innerHTML = catalog.map(p => `
+        <tr>
+          <td class="sku">${escapeHtml(p.sku)}</td>
+          <td>${escapeHtml(p.name)}</td>
+          <td>${escapeHtml(p.roast)}</td>
+          <td>${escapeHtml(p.bag)}</td>
+          <td class="price">₪${escapeHtml(p.price)}</td>
+        </tr>`).join("");
+    } catch (err) {
+      body.innerHTML = `<tr><td colspan="5" class="error">${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
+  async function showSamples() {
+    const list = document.getElementById("samples-list");
+    try {
+      const samples = await loadJson(["sample-orders.json", "עותק של sample-orders.json"]);
+      list.innerHTML = "";
+      samples.forEach(s => {
+        const li = document.createElement("li");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sample";
+        const time = (s.received_at || "").replace("T", " ");
+        btn.innerHTML = `
+          <div class="meta"><strong>${escapeHtml(s.id)} · ${escapeHtml(s.customer)}</strong>
+            · ${escapeHtml(s.channel)} · ${escapeHtml(time)}</div>
+          <div>${escapeHtml(s.message)}</div>`;
+        btn.addEventListener("click", () => {
+          document.getElementById("message").value = s.message;
+          document.getElementById("message").focus();
+        });
+        li.appendChild(btn);
+        list.appendChild(li);
+      });
+    } catch (err) {
+      list.innerHTML = `<li class="error">${escapeHtml(err.message)}</li>`;
+    }
+  }
+
+  document.getElementById("order-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const result = document.getElementById("result");
+    result.textContent = "Order processing is connected in Session 2.";
+    result.classList.add("show");
+  });
+
+  showCatalog();
+  showSamples();
+</script>
+</body>
+</html>
