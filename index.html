@@ -3,147 +3,293 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bean &amp; Bolt — Order Intake</title>
+<title>Bean &amp; Bolt Roasters — Order Intake</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='10' ry='14' transform='rotate(30 16 16)' fill='%234a2c1d'/%3E%3Cpath d='M12 5c5 6 3 16 8 22' stroke='%23d63384' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   :root {
-    --bg: #f7f3ee;
-    --card: #ffffff;
-    --ink: #2b211b;
-    --muted: #7a6a5f;
-    --line: #e6ddd3;
-    --accent: #6f3f1e;
-    --accent-soft: #f1e6dc;
+    --cream: #faf5ef;
+    --latte: #efe3d3;
+    --foam: #fffdf9;
+    --crema: #c8a27a;
+    --roast: #8b5a3c;
+    --espresso: #3b2418;
+    --ink: #2a1a12;
+    --muted: #8a7466;
+    --line: #eadccb;
     --pink: #d63384;
+    --pink-dark: #b8286f;
+    --pink-soft: #fbe4ef;
+    --radius: 16px;
+    --shadow: 0 1px 2px rgba(59,36,24,.06), 0 8px 24px rgba(59,36,24,.07);
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    background: var(--bg);
+    font-family: var(--sans);
     color: var(--ink);
-    line-height: 1.45;
+    background:
+      radial-gradient(circle at 10% 0%, rgba(214,51,132,.06), transparent 40%),
+      radial-gradient(circle at 90% 30%, rgba(200,162,122,.18), transparent 45%),
+      var(--cream);
+    line-height: 1.5;
   }
+
+  /* ---------- Header ---------- */
   header {
-    background: var(--pink);
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(120deg, var(--pink) 0%, #9c2a63 45%, var(--espresso) 100%);
     color: #fff;
-    padding: 20px 24px;
+    padding: 36px 24px 72px;
   }
-  header h1 { margin: 0; font-size: 1.4rem; }
-  header p { margin: 4px 0 0; opacity: .8; font-size: .9rem; }
+  header::after {          /* steam / bean pattern */
+    content: "";
+    position: absolute; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90' viewBox='0 0 90 90'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.09' stroke-width='2'%3E%3Cellipse cx='22' cy='24' rx='9' ry='13' transform='rotate(30 22 24)'/%3E%3Cpath d='M18 13c4 5 2 15 8 22'/%3E%3Cellipse cx='68' cy='66' rx='9' ry='13' transform='rotate(-25 68 66)'/%3E%3Cpath d='M71 54c-4 5-1 15-6 23'/%3E%3C/g%3E%3C/svg%3E");
+    pointer-events: none;
+  }
+  .header-inner {
+    position: relative; z-index: 1;
+    max-width: 1040px; margin: 0 auto;
+    display: flex; align-items: center; gap: 18px;
+  }
+  .logo {
+    flex: none;
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.14);
+    border: 1px solid rgba(255,255,255,.3);
+    display: grid; place-items: center;
+  }
+  header h1 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: clamp(1.6rem, 3vw, 2.2rem);
+    font-weight: 600;
+    letter-spacing: .01em;
+  }
+  header p { margin: 4px 0 0; opacity: .85; }
+  .tagline {
+    display: inline-block;
+    margin-top: 10px;
+    font-size: .75rem; letter-spacing: .12em; text-transform: uppercase;
+    background: rgba(255,255,255,.15);
+    padding: 4px 10px; border-radius: 999px;
+  }
+
+  /* ---------- Layout ---------- */
   main {
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 24px;
+    max-width: 1040px;
+    margin: -44px auto 0;
+    padding: 0 24px 48px;
+    position: relative; z-index: 2;
     display: grid;
+    grid-template-columns: 1fr;
     gap: 24px;
   }
-  section {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 20px;
+  main > * { min-width: 0; }   /* lets the catalog table scroll inside its card on phones */
+  @media (min-width: 900px) {
+    main { grid-template-columns: 1.05fr .95fr; }
+    #catalog-card { grid-column: 1 / -1; }
   }
-  h2 { margin: 0 0 14px; font-size: 1.1rem; }
+  .card {
+    background: var(--foam);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 24px;
+  }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  h2 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 1.35rem;
+    font-weight: 600;
+    color: var(--espresso);
+    display: flex; align-items: center; gap: 10px;
+  }
+  h2 .icon { font-size: 1.1rem; }
+  .sub { color: var(--muted); font-size: .85rem; margin: 0; }
+
+  /* ---------- Catalog ---------- */
+  .table-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: .95rem; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-  th { color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; }
-  td.sku { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+  th, td { text-align: left; padding: 12px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th {
+    color: var(--muted);
+    font-weight: 600; font-size: .72rem;
+    text-transform: uppercase; letter-spacing: .08em;
+  }
+  tbody tr { transition: background .15s; }
+  tbody tr:hover { background: #fbf6f0; }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.sku {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: .8rem; color: var(--roast);
+  }
+  td.name { font-weight: 600; color: var(--espresso); }
+  .roast { display: inline-flex; align-items: center; gap: 8px; }
+  .beans { display: inline-flex; gap: 3px; }
+  .beans svg { width: 12px; height: 16px; }
+  .roast-label { font-size: .85rem; color: var(--muted); text-transform: capitalize; }
+  .bag {
+    display: inline-block;
+    font-size: .8rem; font-weight: 600;
+    padding: 3px 10px; border-radius: 999px;
+    background: var(--latte); color: var(--roast);
+  }
   td.price, th.price { text-align: right; }
-  tbody tr:hover { background: var(--accent-soft); }
-  label { display: block; font-weight: 600; margin: 0 0 6px; font-size: .9rem; }
+  td.price { font-family: var(--serif); font-size: 1.05rem; font-weight: 600; color: var(--espresso); }
+
+  /* ---------- Order form ---------- */
+  label { display: block; font-weight: 600; margin: 0 0 6px; font-size: .88rem; color: var(--espresso); }
   input[type=text], textarea {
     width: 100%;
-    padding: 10px 12px;
+    padding: 12px 14px;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 12px;
     font: inherit;
     background: #fff;
+    color: var(--ink);
+    transition: border-color .15s, box-shadow .15s;
   }
-  input[type=text]:focus, textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
-  textarea { min-height: 160px; resize: vertical; }
-  .field { margin-bottom: 14px; }
-  button {
-    background: var(--accent);
+  input[type=text]:focus, textarea:focus {
+    outline: none;
+    border-color: var(--pink);
+    box-shadow: 0 0 0 4px var(--pink-soft);
+  }
+  textarea { min-height: 180px; resize: vertical; }
+  .field { margin-bottom: 16px; }
+  .submit {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--pink);
     color: #fff;
     border: 0;
-    border-radius: 8px;
-    padding: 10px 22px;
-    font: inherit;
-    font-weight: 600;
+    border-radius: 999px;
+    padding: 12px 26px;
+    font: inherit; font-weight: 600;
     cursor: pointer;
+    box-shadow: 0 6px 16px rgba(214,51,132,.28);
+    transition: background .15s, transform .1s;
   }
-  button:hover { filter: brightness(1.1); }
-  button[type=submit] { background: var(--pink); }
+  .submit:hover { background: var(--pink-dark); }
+  .submit:active { transform: translateY(1px); }
+  .submit:focus-visible { outline: 3px solid var(--pink-soft); outline-offset: 2px; }
   .result {
-    margin-top: 14px;
-    padding: 12px 14px;
-    border-radius: 8px;
-    background: var(--accent-soft);
-    border-left: 4px solid var(--accent);
+    margin-top: 16px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: var(--pink-soft);
+    color: var(--pink-dark);
+    border-left: 4px solid var(--pink);
     display: none;
+    font-weight: 500;
   }
-  .result.show { display: block; }
-  .samples { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .result.show { display: block; animation: rise .25s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- Sample messages ---------- */
+  .samples { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
   .sample {
     width: 100%;
     text-align: left;
     background: #fff;
     color: var(--ink);
     border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 12px 14px;
-    font-weight: normal;
+    border-radius: 14px;
+    padding: 14px 16px;
+    font: inherit;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s, transform .1s;
   }
-  .sample:hover { background: var(--accent-soft); filter: none; border-color: var(--accent); }
-  .sample .meta { font-size: .8rem; color: var(--muted); margin-bottom: 4px; }
-  .sample .meta strong { color: var(--ink); }
-  .hint { color: var(--muted); font-size: .85rem; margin: -6px 0 12px; }
+  .sample:hover { border-color: var(--crema); box-shadow: 0 4px 14px rgba(59,36,24,.08); }
+  .sample:focus-visible { outline: 3px solid var(--pink-soft); border-color: var(--pink); }
+  .sample.active { border-color: var(--pink); box-shadow: 0 0 0 3px var(--pink-soft); }
+  .sample .meta { display: flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--muted); margin-bottom: 6px; flex-wrap: wrap; }
+  .sample .who { font-weight: 700; color: var(--espresso); font-size: .85rem; }
+  .sample .id {
+    font-family: ui-monospace, Consolas, monospace;
+    background: var(--latte); color: var(--roast);
+    padding: 1px 6px; border-radius: 6px; font-size: .72rem;
+  }
+  .channel { padding: 1px 8px; border-radius: 999px; font-weight: 600; font-size: .72rem; }
+  .channel.whatsapp { background: #e3f6ea; color: #1c7a43; }
+  .channel.email { background: #e7eefb; color: #2f5aa8; }
+  .sample .msg { font-size: .95rem; }
+  .sample .msg::before { content: "“"; color: var(--crema); font-family: var(--serif); font-size: 1.3em; margin-right: 2px; }
+  .sample .msg::after { content: "”"; color: var(--crema); font-family: var(--serif); font-size: 1.3em; margin-left: 2px; }
+
   .error { color: #a12a1a; }
+  footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 0 24px 32px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Bean &amp; Bolt Roasters — Order Intake</h1>
-  <p>Proof of concept · turns an order message into a structured order for Dana to approve</p>
+  <div class="header-inner">
+    <div class="logo" aria-hidden="true">
+      <svg width="34" height="34" viewBox="0 0 32 32">
+        <ellipse cx="16" cy="16" rx="9" ry="13" transform="rotate(30 16 16)" fill="#fff"/>
+        <path d="M12.5 5.5c4.5 5.5 2.5 15 7 21" stroke="#d63384" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div>
+      <h1>Bean &amp; Bolt Roasters</h1>
+      <p>Wholesale order intake — from customer message to roasting list.</p>
+      <span class="tagline">Specialty coffee · roasted fresh · delivered Sun–Thu</span>
+    </div>
+  </div>
 </header>
 
 <main>
-  <section aria-labelledby="catalog-title">
-    <h2 id="catalog-title">Catalog</h2>
-    <table>
-      <thead>
-        <tr><th>SKU</th><th>Name</th><th>Roast</th><th>Bag size</th><th class="price">Price (ILS)</th></tr>
-      </thead>
-      <tbody id="catalog-body">
-        <tr><td colspan="5">Loading catalog…</td></tr>
-      </tbody>
-    </table>
+  <section class="card" id="catalog-card" aria-labelledby="catalog-title">
+    <div class="card-head">
+      <h2 id="catalog-title"><span class="icon" aria-hidden="true">☕</span> Our beans</h2>
+      <p class="sub">Prices per bag, in ILS</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>SKU</th><th>Name</th><th>Roast</th><th>Bag size</th><th class="price">Price</th></tr>
+        </thead>
+        <tbody id="catalog-body">
+          <tr><td colspan="5">Grinding the catalog…</td></tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 
-  <section aria-labelledby="order-title">
-    <h2 id="order-title">New order</h2>
+  <section class="card" aria-labelledby="order-title">
+    <div class="card-head">
+      <h2 id="order-title"><span class="icon" aria-hidden="true">📝</span> New order</h2>
+    </div>
     <form id="order-form">
       <div class="field">
         <label for="customer">Customer name</label>
-        <input type="text" id="customer" name="customer" autocomplete="off">
+        <input type="text" id="customer" name="customer" autocomplete="off" placeholder="e.g. Café Lior">
       </div>
       <div class="field">
         <label for="message">Order message</label>
         <textarea id="message" name="message" placeholder="Paste the order message exactly as the customer wrote it"></textarea>
       </div>
-      <button type="submit">Submit</button>
+      <button type="submit" class="submit">Submit order <span aria-hidden="true">→</span></button>
       <div id="result" class="result" role="status" aria-live="polite"></div>
     </form>
   </section>
 
-  <section aria-labelledby="samples-title">
-    <h2 id="samples-title">Sample messages</h2>
-    <p class="hint">Click a message to copy it into the order form.</p>
+  <section class="card" aria-labelledby="samples-title">
+    <div class="card-head">
+      <h2 id="samples-title"><span class="icon" aria-hidden="true">💬</span> Sample messages</h2>
+      <p class="sub">Click one to use it</p>
+    </div>
     <ul class="samples" id="samples-list">
-      <li>Loading sample messages…</li>
+      <li>Brewing sample messages…</li>
     </ul>
   </section>
 </main>
+
+<footer>Bean &amp; Bolt order intake · proof of concept</footer>
 
 <script>
   // Tries each file name in turn (the course files may be saved as "עותק של …" copies).
@@ -163,6 +309,21 @@
       { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
+  // Roast level shown as 1–4 beans, darker as the roast gets darker.
+  const ROAST_LEVELS = { "light": 1, "medium": 2, "medium-dark": 3, "dark": 4 };
+  const BEAN_COLORS = ["#c8a27a", "#9a6844", "#6e432b", "#3b2418"];
+  function beans(roast) {
+    const level = ROAST_LEVELS[roast] || 0;
+    let out = "";
+    for (let i = 0; i < 4; i++) {
+      const fill = i < level ? BEAN_COLORS[level - 1] : "#eadccb";
+      out += `<svg viewBox="0 0 12 16" aria-hidden="true"><ellipse cx="6" cy="8" rx="5" ry="7" fill="${fill}"/>` +
+             `<path d="M4.5 2.5c2 2.5 1 8 3 11" stroke="#fffdf9" stroke-opacity=".6" stroke-width="1" fill="none"/></svg>`;
+    }
+    return `<span class="roast"><span class="beans" title="${escapeHtml(roast)} roast">${out}</span>` +
+           `<span class="roast-label">${escapeHtml(roast)}</span></span>`;
+  }
+
   async function showCatalog() {
     const body = document.getElementById("catalog-body");
     try {
@@ -170,9 +331,9 @@
       body.innerHTML = catalog.map(p => `
         <tr>
           <td class="sku">${escapeHtml(p.sku)}</td>
-          <td>${escapeHtml(p.name)}</td>
-          <td>${escapeHtml(p.roast)}</td>
-          <td>${escapeHtml(p.bag)}</td>
+          <td class="name">${escapeHtml(p.name)}</td>
+          <td>${beans(p.roast)}</td>
+          <td><span class="bag">${escapeHtml(p.bag)}</span></td>
           <td class="price">₪${escapeHtml(p.price)}</td>
         </tr>`).join("");
     } catch (err) {
@@ -190,14 +351,22 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "sample";
-        const time = (s.received_at || "").replace("T", " ");
+        const time = (s.received_at || "").replace("T", " · ");
+        const channel = String(s.channel || "").toLowerCase();
         btn.innerHTML = `
-          <div class="meta"><strong>${escapeHtml(s.id)} · ${escapeHtml(s.customer)}</strong>
-            · ${escapeHtml(s.channel)} · ${escapeHtml(time)}</div>
-          <div>${escapeHtml(s.message)}</div>`;
+          <div class="meta">
+            <span class="id">${escapeHtml(s.id)}</span>
+            <span class="who">${escapeHtml(s.customer)}</span>
+            <span class="channel ${escapeHtml(channel)}">${escapeHtml(s.channel)}</span>
+            <span>${escapeHtml(time)}</span>
+          </div>
+          <div class="msg">${escapeHtml(s.message)}</div>`;
         btn.addEventListener("click", () => {
-          document.getElementById("message").value = s.message;
-          document.getElementById("message").focus();
+          document.querySelectorAll(".sample.active").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          const box = document.getElementById("message");
+          box.value = s.message;
+          box.focus();
         });
         li.appendChild(btn);
         list.appendChild(li);
@@ -210,6 +379,8 @@
   document.getElementById("order-form").addEventListener("submit", e => {
     e.preventDefault();
     const result = document.getElementById("result");
+    result.classList.remove("show");
+    void result.offsetWidth; // restart the animation on repeat clicks
     result.textContent = "Order processing is connected in Session 2.";
     result.classList.add("show");
   });
