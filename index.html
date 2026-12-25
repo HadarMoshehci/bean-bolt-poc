@@ -191,6 +191,41 @@
   }
   .result.show { display: block; animation: rise .25s ease-out; }
   @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .result.loading { display: flex; align-items: center; gap: 10px; }
+  .spinner {
+    width: 16px; height: 16px; flex: none;
+    border: 2px solid var(--accent-soft); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .result.done { background: #fff; color: var(--ink); border: 1px solid var(--line); border-left: 4px solid var(--accent); font-weight: 400; }
+  .result.failed { background: #fdecea; color: #8a1f12; border-left-color: #c0392b; }
+  .delivery { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .delivery .label { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+  .delivery .date { font-family: var(--serif); font-size: 1.2rem; font-weight: 600; color: var(--espresso); }
+  .delivery .raw { font-size: .8rem; color: var(--muted); }
+  .items { margin: 4px 0 0; font-size: .9rem; }
+  .items th, .items td { padding: 8px 10px; white-space: normal; }
+  .items td.qty, .items th.qty { text-align: right; }
+  .items td.qty { font-weight: 700; color: var(--espresso); }
+  .unknown { color: #a12a1a; font-size: .8rem; font-weight: 600; }
+  .empty { color: var(--muted); font-style: italic; margin: 4px 0 0; }
+  .questions {
+    margin-top: 14px; padding: 12px 14px;
+    background: #fff4d6; border: 1px solid #f0d58a; border-left: 4px solid #d9a21b;
+    border-radius: 10px; color: #5c4307;
+  }
+  .questions h3 { margin: 0 0 6px; font-size: .9rem; display: flex; align-items: center; gap: 6px; }
+  .questions ul { margin: 0; padding-left: 20px; }
+  .questions li + li { margin-top: 4px; }
+  .notes { margin: 12px 0 0; font-size: .88rem; color: var(--muted); }
+  .retry {
+    margin-top: 10px; background: #fff; color: #8a1f12;
+    border: 1px solid #e3b4ad; border-radius: 999px;
+    padding: 7px 18px; font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .retry:hover { background: #fbe1dd; }
+  .submit:disabled { opacity: .6; cursor: wait; }
 
   /* ---------- Sample messages ---------- */
   .samples { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
@@ -294,6 +329,11 @@
 <footer>Bean &amp; Bolt order intake · proof of concept</footer>
 
 <script>
+  // n8n webhook that turns the message into a structured order. No API keys belong in this page.
+  const WEBHOOK_URL = "https://boltandbean.app.n8n.cloud/webhook-test/order";
+
+  let catalogBySku = {};   // filled when catalog.json loads; used to show product names
+
   // Tries each file name in turn (the course files may be saved as "עותק של …" copies).
   async function loadJson(names) {
     for (const name of names) {
@@ -330,6 +370,7 @@
     const body = document.getElementById("catalog-body");
     try {
       const catalog = await loadJson(["catalog.json", "עותק של catalog.json"]);
+      catalogBySku = Object.fromEntries(catalog.map(p => [p.sku, p]));
       body.innerHTML = catalog.map(p => `
         <tr>
           <td class="sku">${escapeHtml(p.sku)}</td>
@@ -378,13 +419,138 @@
     }
   }
 
-  document.getElementById("order-form").addEventListener("submit", e => {
+  // ---------- Order submission ----------
+  const form = document.getElementById("order-form");
+  const result = document.getElementById("result");
+  const submitBtn = form.querySelector(".submit");
+
+  // Current local time as YYYY-MM-DDTHH:MM
+  function localTimestamp(d = new Date()) {
+    const pad = n => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function showResult(kind, html) {
+    result.className = "result";
+    void result.offsetWidth; // restart the fade-in
+    result.classList.add("show", kind);
+    result.innerHTML = html;
+  }
+
+  // n8n can wrap the order in different ways: [ {...} ], { output: {...} }, { json: {...} },
+  // or a JSON string (sometimes inside ```json fences). Unwrap to the order object.
+  function unwrapOrder(data) {
+    for (let i = 0; i < 5; i++) {
+      if (Array.isArray(data)) data = data[0];
+      else if (typeof data === "string") {
+        const text = data.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "");
+        try { data = JSON.parse(text); } catch { return null; }
+      }
+      else if (data && typeof data === "object" && !("items" in data) && !("delivery_date" in data)) {
+        const inner = data.output ?? data.json ?? data.order ?? data.data ?? data.text ?? data.body;
+        if (inner === undefined) break;
+        data = inner;
+      }
+      else break;
+    }
+    return data && typeof data === "object" ? data : null;
+  }
+
+  function formatDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+    if (!m) return null;
+    const d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  }
+
+  function renderOrder(order) {
+    const items = Array.isArray(order.items) ? order.items : [];
+    const questions = Array.isArray(order.questions) ? order.questions.filter(q => String(q).trim()) : [];
+    const pretty = formatDate(order.delivery_date);
+
+    const delivery = order.delivery_date
+      ? `<div class="delivery"><span class="label">Delivery</span>
+           <span class="date">${escapeHtml(pretty || order.delivery_date)}</span>
+           ${pretty ? `<span class="raw">${escapeHtml(order.delivery_date)}</span>` : ""}</div>`
+      : `<div class="delivery"><span class="label">Delivery</span><span class="date">Not set yet</span></div>`;
+
+    const rows = items.map(it => {
+      const p = catalogBySku[it.sku];
+      const name = p ? `${escapeHtml(p.name)}` : `<span class="unknown">Not in catalog</span>`;
+      return `<tr>
+        <td class="name">${name}</td>
+        <td>${p ? `<span class="bag">${escapeHtml(p.bag)}</span>` : ""}</td>
+        <td class="sku">${escapeHtml(it.sku ?? "")}</td>
+        <td class="qty">${escapeHtml(it.quantity ?? "")}</td>
+      </tr>`;
+    }).join("");
+    const table = items.length
+      ? `<div class="table-wrap"><table class="items">
+           <thead><tr><th>Product</th><th>Bag</th><th>SKU</th><th class="qty">Bags</th></tr></thead>
+           <tbody>${rows}</tbody></table></div>`
+      : `<p class="empty">No items yet.</p>`;
+
+    const qBox = questions.length
+      ? `<div class="questions"><h3><span aria-hidden="true">❓</span> Questions for the customer</h3>
+           <ul>${questions.map(q => `<li>${escapeHtml(q)}</li>`).join("")}</ul></div>`
+      : (order.needs_clarification
+          ? `<div class="questions"><h3><span aria-hidden="true">❓</span> This order needs clarification</h3></div>`
+          : "");
+
+    const notes = order.notes ? `<p class="notes">Notes: ${escapeHtml(order.notes)}</p>` : "";
+
+    showResult("done", delivery + table + qBox + notes);
+  }
+
+  function renderError(status, detail, payload) {
+    const what = status ? `Status ${status}` : "No response from the server";
+    showResult("failed", `
+      <strong>The order could not be processed.</strong><br>
+      ${escapeHtml(what)}${detail ? ` — ${escapeHtml(detail)}` : ""}<br>
+      <button type="button" class="retry">Try again</button>`);
+    result.querySelector(".retry").addEventListener("click", () => sendOrder(payload));
+  }
+
+  async function sendOrder(payload) {
+    submitBtn.disabled = true;
+    showResult("loading", `<span class="spinner" aria-hidden="true"></span> Processing order...`);
+    try {
+      const res = await fetch(WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const text = await res.text();
+      if (!res.ok) {
+        renderError(res.status, res.statusText, payload);
+        return;
+      }
+      let data = text;
+      try { data = JSON.parse(text); } catch { /* may be plain text; unwrapOrder will try */ }
+      const order = unwrapOrder(data);
+      if (!order) {
+        renderError(res.status, "the response was not an order in the expected format", payload);
+        return;
+      }
+      renderOrder(order);
+    } catch (err) {
+      // Network failure or a blocked cross-origin request: there is no status code.
+      renderError(0, err.message, payload);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  }
+
+  form.addEventListener("submit", e => {
     e.preventDefault();
-    const result = document.getElementById("result");
-    result.classList.remove("show");
-    void result.offsetWidth; // restart the animation on repeat clicks
-    result.textContent = "Order processing is connected in Session 2.";
-    result.classList.add("show");
+    const customer = document.getElementById("customer").value.trim();
+    const message = document.getElementById("message").value.trim();
+    if (!message) {
+      showResult("failed", "Please paste the order message first.");
+      document.getElementById("message").focus();
+      return;
+    }
+    sendOrder({ customer, message, received_at: localTimestamp() });
   });
 
   showCatalog();
