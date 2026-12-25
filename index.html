@@ -13,6 +13,7 @@
     --line: #e6ddd3;
     --accent: #6f3f1e;
     --accent-soft: #f1e6dc;
+    --pink: #d63384;
   }
   * { box-sizing: border-box; }
   body {
@@ -23,7 +24,7 @@
     line-height: 1.45;
   }
   header {
-    background: var(--accent);
+    background: var(--pink);
     color: #fff;
     padding: 20px 24px;
   }
@@ -72,6 +73,7 @@
     cursor: pointer;
   }
   button:hover { filter: brightness(1.1); }
+  button[type=submit] { background: var(--pink); }
   .result {
     margin-top: 14px;
     padding: 12px 14px;
